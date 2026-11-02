@@ -1,9 +1,11 @@
 import time
+
 from expel.db import ExpelDB
+
 
 def test_stress_expel_fts5():
     db = ExpelDB(":memory:")
-    
+
     # Insert 1,000 experience cards
     t0 = time.perf_counter()
     for i in range(1000):
@@ -13,7 +15,7 @@ def test_stress_expel_fts5():
             trigger=f"Command timed out when calling service {i % 10}",
             anti_pattern="Unbounded blocking subprocess call",
             corrective_invariant="Always pass timeout=15 to subprocess and set realistic headers",
-            tags=f"timeout,subprocess,cwe-400,service-{i%10}"
+            tags=f"timeout,subprocess,cwe-400,service-{i % 10}",
         )
     t_insert = time.perf_counter() - t0
 

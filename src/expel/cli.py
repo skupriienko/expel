@@ -1,11 +1,13 @@
 """CLI interface for expel."""
+
 import argparse
-import json
 import sys
 from pathlib import Path
+
 from expel.db import ExpelDB
 
 DEFAULT_DB = Path.home() / ".expel" / "expel.db"
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(
@@ -26,7 +28,7 @@ def main() -> None:
     rec_parser.add_argument("--fix", required=True, help="Corrective invariant or solution")
     rec_parser.add_argument("--tags", default="", help="Comma-separated tags")
 
-    stats_parser = subparsers.add_parser("stats", help="Database statistics")
+    subparsers.add_parser("stats", help="Database statistics")
 
     args = parser.parse_args()
     Path(args.db).parent.mkdir(parents=True, exist_ok=True)
@@ -48,6 +50,7 @@ def main() -> None:
         print(f"Successfully recorded experience {args.id}: '{args.title}'")
     elif args.command == "stats":
         print(f"Total recorded experiences: {db.count()} in {args.db}")
+
 
 if __name__ == "__main__":
     main()
