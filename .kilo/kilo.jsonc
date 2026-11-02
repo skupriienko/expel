@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/Kilo-Org/kilocode/main/schemas/kilo.json",
+  "version": "1.0.0",
+  "name": "expel",
+  "description": "SQLite FTS5 Experiential Error Distillation & Self-Correction Memory for AI Agents",
+  "tools": [
+    {
+      "name": "expel",
+      "command": "expel",
+      "description": "Cures AI agent amnesia. Stores atomic failure cards (EXP-xxxx) and retrieves anti-patterns via BM25 in <1ms."
+    }
+  ],
+  "rules": [
+    ".kilo/rules/expel-memory.md"
+  ]
+}
