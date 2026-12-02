@@ -105,6 +105,8 @@ class ExpelDB:
 
     def query(self, search_text: str, limit: int = 5) -> list[dict[str, Any]]:
         """Queries failure memory using FTS5 with safe fallback to parameterized LIKE matching."""
+        if limit < 1:
+            raise ValueError("limit must be >= 1")
         if not search_text or not search_text.strip():
             return []
 
@@ -131,11 +133,21 @@ class ExpelDB:
                 rows = []
 
         if not rows:
-            pat = f"%{search_text.strip()}%"
+            escaped = (
+                search_text.strip()
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_")
+            )
+            pat = f"%{escaped}%"
             cur = self.conn.execute(
                 """
                 SELECT *, 0 as rank FROM experiences
-                WHERE id LIKE ? OR title LIKE ? OR trigger_condition LIKE ? OR anti_pattern LIKE ? OR corrective_invariant LIKE ?
+                WHERE id LIKE ? ESCAPE '\\'
+                   OR title LIKE ? ESCAPE '\\'
+                   OR trigger_condition LIKE ? ESCAPE '\\'
+                   OR anti_pattern LIKE ? ESCAPE '\\'
+                   OR corrective_invariant LIKE ? ESCAPE '\\'
                 LIMIT ?;
             """,
                 (pat, pat, pat, pat, pat, limit),
@@ -143,6 +155,15 @@ class ExpelDB:
             rows = cur.fetchall()
 
         return [dict(r) for r in rows]
+
+    def get_by_id(self, card_id: str) -> dict[str, Any] | None:
+        """Fetch a single experience card by its normalized ID."""
+        clean_id = str(card_id).strip().upper()
+        if not clean_id:
+            return None
+        cur = self.conn.execute("SELECT * FROM experiences WHERE id = ?;", (clean_id,))
+        row = cur.fetchone()
+        return dict(row) if row else None
 
     def count(self) -> int:
         cur = self.conn.execute("SELECT COUNT(*) FROM experiences;")

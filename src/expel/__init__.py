@@ -1,3 +1,7 @@
-"""Package expel."""
+"""expel: SQLite FTS5 Experiential Error Distillation & Memory."""
 
-__version__ = "1.0.0"
+from expel.db import ExpelDB
+
+__version__ = "1.1.0"
+
+__all__ = ["ExpelDB", "__version__"]
