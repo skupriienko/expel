@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "expel"
-version = "1.1.0"
-description = "SQLite FTS5 Experiential Error Distillation & Self-Correction Memory for AI Agents"
+version = "1.1.1"
+description = "Stop AI coding agents from repeating the same bugs after context compaction by storing trigger, anti-pattern, and corrective-invariant cards in WAL-mode SQLite with FTS5 BM25 ranking."
 readme = "README.md"
 authors = [
   { name = "Serhii Kupriienko", email = "61395455+skupriienko@users.noreply.github.com" }

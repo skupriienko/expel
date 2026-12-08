@@ -1,5 +1,6 @@
 # expel
 
+[![Version: 1.1.1](https://img.shields.io/badge/version-1.1.1-blue.svg)](CHANGELOG.md)
 [![CI](https://github.com/skupriienko/expel/actions/workflows/ci.yml/badge.svg)](https://github.com/skupriienko/expel/actions)
 [![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -44,6 +45,10 @@ with ExpelDB("memory.db") as db:
 | Python | `ExpelDB.get_by_id(card_id)` | Exact primary-key card lookup |
 | Python | `ExpelDB.count()` | Return total number of stored cards |
 
+## Technical Architecture & Specialist Reference
+
+See [docs/spec.md](docs/spec.md) for the formal specification. `ExpelDB` stores normalized `EXP-xxxx` cards in WAL-mode SQLite (`sqlite3`) with an FTS5 virtual table for BM25 ranking and a parameterized `LIKE` fallback when punctuation or token edge cases bypass FTS5.
+
 ## Testing & Verification
 
 ```bash
@@ -57,6 +62,10 @@ bandit -q -r src/expel
 
 - Do not use `expel` for semantic vector embedding similarity search; it uses deterministic FTS5 lexical matching.
 - Do not use it as a multi-writer distributed database across network hosts; it is backed by local SQLite WAL files.
+
+## Maintainer
+
+Serhii Kupriienko (@skupriienko) — https://github.com/skupriienko · https://skupriienko.github.io/
 
 ## License
 

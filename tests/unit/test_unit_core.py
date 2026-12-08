@@ -10,7 +10,7 @@ from expel import ExpelDB, __version__
 
 
 def test_version_matches_expected() -> None:
-    assert __version__ == "1.1.0"
+    assert __version__ == "1.1.1"
 
 
 def test_record_normalizes_id_and_tags_list() -> None:
