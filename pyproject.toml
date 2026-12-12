@@ -1,10 +1,10 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=75.0.0", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "expel"
-version = "1.1.1"
+version = "1.1.2"
 description = "Stop AI coding agents from repeating the same bugs after context compaction by storing trigger, anti-pattern, and corrective-invariant cards in WAL-mode SQLite with FTS5 BM25 ranking."
 readme = "README.md"
 authors = [
@@ -37,10 +37,10 @@ dependencies = []
 
 [project.optional-dependencies]
 dev = [
-  "pytest>=7.0.0",
-  "pytest-cov>=4.0.0",
-  "ruff>=0.1.0",
-  "mypy>=1.0.0",
+  "pytest>=8.0.0",
+  "pytest-cov>=5.0.0",
+  "ruff>=0.11.0",
+  "mypy>=1.14.0",
   "pre-commit>=3.0.0"
 ]
 
