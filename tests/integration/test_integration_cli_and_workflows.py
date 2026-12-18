@@ -69,7 +69,9 @@ def test_cli_record_query_id_and_list_aliases(tmp_path: Path) -> None:
     )
     assert rec2.returncode == 0
 
-    q_id = _run_cli(["--db", str(db_path), "query", "--id", "EXP-042", "--mode", "compact"], tmp_path)
+    q_id = _run_cli(
+        ["--db", str(db_path), "query", "--id", "EXP-042", "--mode", "compact"], tmp_path
+    )
     assert q_id.returncode == 0
     assert "[EXP-042]" in q_id.stdout
     assert "Always set timeout=15" in q_id.stdout

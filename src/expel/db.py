@@ -134,10 +134,7 @@ class ExpelDB:
 
         if not rows:
             escaped = (
-                search_text.strip()
-                .replace("\\", "\\\\")
-                .replace("%", "\\%")
-                .replace("_", "\\_")
+                search_text.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             )
             pat = f"%{escaped}%"
             cur = self.conn.execute(

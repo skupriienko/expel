@@ -37,7 +37,7 @@ def _build_adversarial_corpus() -> list[bytes]:
     seeds: list[bytes] = [
         b"",
         b"%_\\'",
-        b"\" OR 1=1 --",
+        b'" OR 1=1 --',
         b"EXP-1\x00SELECT * FROM experiences;",
         b"NEAR/5 AND OR NOT () *",
     ]
