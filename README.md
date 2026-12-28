@@ -7,6 +7,9 @@
 
 AI coding agents repeat the same bugs across sessions when failure post-mortems vanish after context compaction. `expel` stores compact trigger, anti-pattern, and corrective-invariant cards in WAL-mode SQLite with FTS5 full-text ranking and parameterized `LIKE` fallback, retrieving relevant guardrails in under a millisecond.
 
+## The Problem
+AI coding agents repeat the same bugs across sessions when failure post-mortems vanish after context compaction.
+
 ## Quickstart
 
 ```bash
@@ -47,7 +50,7 @@ with ExpelDB("memory.db") as db:
 
 ## Technical Architecture & Specialist Reference
 
-See [docs/spec.md](docs/spec.md) for the formal specification. `ExpelDB` stores normalized `EXP-xxxx` cards in WAL-mode SQLite (`sqlite3`) with an FTS5 virtual table for BM25 ranking and a parameterized `LIKE` fallback when punctuation or token edge cases bypass FTS5.
+See [docs/spec.md](docs/spec.md), [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), and [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) for the formal specification, FMEA controls, and memory-substrate comparison. `ExpelDB` stores normalized `EXP-xxxx` cards in WAL-mode SQLite (`sqlite3`) with an FTS5 virtual table for BM25 ranking and a parameterized `LIKE` fallback when punctuation or token edge cases bypass FTS5.
 
 ## Testing & Verification
 
@@ -57,6 +60,17 @@ ruff check src tests examples
 mypy --strict src/expel
 bandit -q -r src/expel
 ```
+
+## Competitive Comparison Matrix
+
+See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) for the memory-substrate comparison matrix.
+
+| Dimension | `expel` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
+| :--- | :---: | :---: | :---: | :---: |
+| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
+| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
+| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
+| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
 
 ## When NOT to Use
 
