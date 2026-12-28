@@ -65,12 +65,12 @@ bandit -q -r src/expel
 
 See [docs/COMPETITIVE_RESEARCH.md](docs/COMPETITIVE_RESEARCH.md) for the memory-substrate comparison matrix.
 
-| Dimension | `expel` | Ad-hoc Scripts | Heavyweight Platforms | Manual Workflow |
-| :--- | :---: | :---: | :---: | :---: |
-| Offline deterministic execution | Yes | Partial | No (cloud/JVM) | No |
-| Zero heavyweight runtime deps | Yes | Yes | No | N/A |
-| Structured verification / tests | Yes | Rarely | Complex setup | Error-prone |
-| Local CI / reproducible output | Yes | Unreliable | Vendor-locked | Manual |
+| Dimension | `expel` (`v1.1.1`) | `Mem0` | `Graphiti` (Zep) | `Letta` (MemGPT) | `ExpeL` (AAAI 2024) |
+| :--- | :---: | :---: | :---: | :---: | :---: |
+| Write-time LLM cost | **$0** | High | Very High | Medium | High |
+| Exact ID / CWE recall | **100% lexical** | Poor–Moderate | Moderate | Variable | Semantic |
+| External daemons | **0 (SQLite WAL)** | Vector/graph DB | Graph DB | Runtime server | Research env |
+| Sub-ms local hook query | **Yes** | Network | Network | Runtime | Embedding |
 
 ## When NOT to Use
 

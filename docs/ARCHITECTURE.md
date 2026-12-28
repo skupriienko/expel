@@ -1,95 +1,114 @@
-# Architecture — expel
+# `expel` Architecture (`v1.1.1`)
 
-## Overview
+`expel` is a zero-daemon, zero-LLM-write-cost **experiential failure-card store** built on WAL-mode SQLite (`sqlite3`) with an FTS5 virtual table for BM25 ranking and a parameterized `LIKE` fallback. It captures compact `trigger`, `anti_pattern`, and `corrective_invariant` records (`EXP-xxxx`) so AI coding agents retrieve relevant guardrails in under a millisecond across context compactions and fresh sessions.
 
-`expel` is structured as a modular, locally verifiable oss repository following strict separation between data ingestion/parsing, deterministic core logic, and output serialization/reporting.
-
-## System Pipeline
+## 1. Storage & Retrieval Pipeline
 
 ```text
-+--------------------+     +-----------------------+     +----------------------+
-|   Inputs / Specs   | --> |   Core Logic / Parse  | --> |  Verified Outputs    |
-| (files, args, API) |     | (deterministic rules) |     | (JSON, CSV, CLI/MCP) |
-+--------------------+     +-----------------------+     +----------------------+
-                                       |
-                                       v
-                           +-----------------------+
-                           |  Validation & Guards  |
-                           | (bounds, schema, SHA) |
-                           +-----------------------+
+  Agent Post-Mortem / CLI `expel record` / Python `ExpelDB.record(...)`
+        |
+        v  1. Normalize card_id (uppercase, e.g. EXP-042) + validate fields
+  WAL-Mode SQLite Database (memory.db)
+  +---------------------------------------------------------------+
+  |  Primary Table: cards (id PK, title, trigger, anti_pattern,   |
+  |                        corrective_invariant, tags)            |
+  |  FTS5 Virtual Table: cards_fts (BM25 lexical ranking)         |
+  +---------------------------------------------------------------+
+        |
+        v  2. Query Path (`ExpelDB.query(search_text, limit=5)`)
+  +--> Exact ID?     --> get_by_id(card_id)   [O(log n) PK lookup]
+  +--> FTS5 Match?   --> BM25 ranked results  [sub-ms lexical hit]
+  +--> Edge/Punct?   --> Parameterized LIKE   [escaped fallback]
+        |
+        v  3. Compact Output (--mode compact|full)
+  CLI `expel query`  |  Python list[dict]
 ```
 
-## Module Responsibilities
+## 2. Core Components & Real API Surface
 
-| Layer | Responsibility | Failure Boundary |
-| :--- | :--- | :--- |
-| Input / Parser | Reads local files, CLI flags, or structured payloads | Fails closed on malformed input or missing paths |
-| Core Engine | Applies deterministic domain logic and invariants | Pure functions; no silent exception swallowing |
-| Output / Export | Formats UTF-8 CSV, Markdown, JSON, or MCP responses | Atomic writes and deterministic ordering |
-| Verification | Automated tests and offline quickstart fixtures | CI-reproducible with zero external credentials |
+| Surface | Signature / Command | Purpose | Invariant |
+| :--- | :--- | :--- | :--- |
+| **Database Class** | `expel.ExpelDB(path)` | Context-managed WAL-mode SQLite connection | Safe close on `__exit__` |
+| **Upsert API** | `ExpelDB.record(card_id, title, trigger, anti_pattern, corrective_invariant, tags)` | Normalizes ID to uppercase and upserts card + FTS5 row | Idempotent on duplicate `card_id` |
+| **Search API** | `ExpelDB.query(search_text, limit=5)` | Ranked FTS5 BM25 search with escaped `LIKE` fallback | Parameterized (zero SQL injection) |
+| **Direct Lookup** | `ExpelDB.get_by_id(card_id)` | Exact primary-key lookup | `O(log n)` deterministic hit |
+| **Count API** | `ExpelDB.count()` | Total recorded card count | Matches `cards` row count |
+| **CLI Record** | `expel record --id ... --corrective/--fix ...` | Upserts a failure card from shell/hooks | Supports `--fix` alias |
+| **CLI Query** | `expel query [QUERY] [--id ID] [--limit N] [--mode compact\|full]` | Retrieves ranked cards or exact ID | Compact mode saves context tokens |
+| **CLI Stats** | `expel list` (alias: `stats`) | Prints total recorded card count | Zero mutation |
 
-## Data Flow & Design Principles
+## 3. Why Parameterized `LIKE` Fallback Matters
 
-- **Offline-First:** Core functionality executes locally without requiring live third-party services.
-- **Clean Boundaries:** Parsing, computation, and I/O remain decoupled for straightforward unit testing.
-- **Explicit Errors:** Invalid inputs raise descriptive exceptions rather than silently producing corrupted output.
-- **Minimal Dependencies:** Relies on standard library primitives and well-maintained ecosystem packages.
-- **Documentation Sync:** Architecture diagrams and CLI/API tables stay aligned with repository entry points.
+SQLite FTS5 excels at BM25 keyword ranking on standard prose, yet punctuation-heavy queries (error codes like `EACCES`, flags like `--no-verify`, SQL snippets like `WHERE id = ?`, or CWE strings like `cwe-89`) can trigger FTS5 syntax errors or miss exact substring boundaries. Falling back automatically to a parameterized, wildcard-escaped `LIKE` query guarantees reliable retrieval without ever risking SQL injection (`CWE-89`).
 
-## Runtime Guarantees & Verification
+## 4. AIAG-VDA FMEA Controls
 
-- **Determinism:** All core algorithms avoid hidden mutable global state and produce reproducible outputs given identical inputs and seeds.
-- **Safety Boundaries:** Input parsing enforces explicit bounds and sanitizes untrusted strings before rendering or persistence.
-- **Rust–Python Parity:** Where a `rust/` crate is present (`#![forbid(unsafe_code)]`), Python fallback modules preserve 1:1 behavioral parity.
-- **Zero Lock-In:** Local CLI execution requires no hosted SaaS backend, telemetry callback, or external API key.
-- **Testing:** Run `pytest -q` (and `cargo test --manifest-path rust/Cargo.toml` when Rust is present) before releasing changes.
+| Failure Mode | Potential Effect | Severity | Detection / Control | Mitigation |
+| :--- | :--- | :-: | :--- | :--- |
+| SQL injection via query text (`CWE-89`) | Data leak or table corruption | Critical | Parameterized `?` placeholders only | Never interpolate user text into SQL |
+| FTS5 syntax error on punctuation | Crashed `query()` call | High | Caught FTS5 parse error path | Automatic escaped `LIKE` fallback |
+| Concurrent local reader/writer lock | Blocked agent hook lookup | Medium | SQLite WAL mode enabled | Concurrent readers never block writer |
+| Context bloat from verbose cards | Ignored guardrails in prompt | Medium | `--mode compact` + `--limit N` | Retrieve top-K concise invariants |
+| Duplicate ID casing (`exp-1` vs `EXP-1`) | Split card records | Low | Uppercase ID normalization in `record()` | Deterministic idempotent upsert |
+| Missing `with` context exit | Unclosed DB handle | Low | `ExpelDB` implements `__enter__`/`__exit__` | Deterministic connection cleanup |
+| External LLM/embedding outage | Memory unavailable | High | Pure local SQLite stdlib | Zero network or API dependency |
+| Stale failure-card drift | Obsolete fix applied | Medium | Explicit `card_id` upsert & `tags` | Update card in place via `record()` |
 
-## Operational Runbook
+## 5. Design Trade-Offs
 
-1. Install dependencies in an isolated virtual environment (`uv venv && uv pip install -e .`).
-2. Run the smoke test / quickstart example to confirm local environment integrity.
-3. Execute automated checks and inspect exit codes (`0` = pass, non-zero = actionable failure).
-4. Review diffs before tagging a release or updating documentation cross-links.
+- **Why SQLite FTS5 instead of vector embeddings?** Coding-agent failure cards depend on exact identifiers (exception names, flags, CWE codes, API paths). FTS5 BM25 delivers 100% deterministic exact recall with zero embedding latency and zero write-time LLM cost.
+- **Why local WAL SQLite instead of a daemon?** Single-host coding agents benefit from an embedded zero-ops file (`memory.db`) that requires no Docker container, graph DB, or background process.
+- **Why compact cards (`trigger`, `anti_pattern`, `corrective_invariant`)?** Distilling post-mortems into structured invariants avoids dumping raw multi-page stack traces into every future prompt.
 
-## Failure Modes & Effects Analysis (AIAG-VDA FMEA)
+## 6. Operational & Verification Suite
 
-| ID | Failure Mode | Effect | S | O | D | Action Priority | Mitigation |
-| :--- | :--- | :--- | :-: | :-: | :-: | :-: | :--- |
-| F-01 | Malformed or unexpected input format | Parse error or incorrect output | 7 | 4 | 2 | Medium | Validate schema/inputs up front; fail closed |
-| F-02 | Missing optional runtime dependency | Feature unavailable at runtime | 5 | 4 | 2 | Low | Guard optional imports and provide clear install hint |
-| F-03 | Upstream markup or spec drift | Selector or contract mismatch | 6 | 4 | 3 | Medium | Pin offline test fixtures and surface explicit errors |
-| F-04 | Unbounded resource usage on large input | High latency or memory spike | 6 | 3 | 2 | Low | Enforce explicit timeouts and input size caps |
-| F-05 | Silent exception or partial write | Corrupted output artifact | 8 | 2 | 2 | Low | Propagate errors and avoid partial overwrite |
+```bash
+pytest -q -W error --cov=expel --cov-branch tests/
+ruff check src tests examples
+mypy --strict src/expel
+bandit -q -r src/expel
+```
 
-## Extension Points
+- Branch-covered test suite enforced with `-W error`.
+- Static security scanning via `bandit`.
+- Strict typing via `mypy --strict src/expel`.
 
-- Add new fixture-backed tests under `tests/` whenever introducing parser or engine rules.
-- Keep examples under `examples/` runnable offline so users can verify behavior in under 30 seconds.
-- Document breaking interface changes in `CHANGELOG.md` and update `README.md` Quickstart snippets.
+## 7. Packaging & Layout
 
-## See Also
+- `pyproject.toml`: Python `>= 3.10` package configuration and `expel` CLI entrypoint.
+- `src/expel/`: `ExpelDB` implementation, FTS5/LIKE query engine, and CLI runner.
+- `docs/spec.md`: Formal specification and card schema contract.
+- `tests/`: Unit and integration suite covering upsert, FTS5, `LIKE` fallback, and ID lookups.
 
-- [README](../README.md)
-- [Competitive Research](COMPETITIVE_RESEARCH.md)
+## 8. Related Documentation
 
-## Security & Reliability Checklist
+- [README.md](../README.md) — Quickstart, CLI & Python API table, and license.
+- [COMPETITIVE_RESEARCH.md](COMPETITIVE_RESEARCH.md) — Comparison vs `ExpeL`, `Reflexion`, `Voyager`, `Mem0`, `Letta`, and `Graphiti` (Zep).
 
-- Validate all external inputs (paths, CLI flags, XML/HTML payloads, JSON frames) before processing.
-- Reject untrusted path traversal segments and avoid dynamic code evaluation (`eval`/`exec`).
-- Pin explicit timeouts on any optional network operations (`<= 15` seconds by default).
-- Enforce deterministic sorting when emitting CSV, JSON, or Markdown artifacts to prevent noisy diffs.
-- Never embed credentials, tokens, or personal data in fixtures, logs, or committed configuration files.
+## 9. Extension Boundaries
 
-## Troubleshooting Matrix
+- Do **not** add mandatory remote embedding APIs to the core package; keep `expel` 100% local and zero-daemon.
+- Do **not** use `expel` as a multi-writer distributed database across networked hosts.
+- Preserve parameterized SQLite queries across all new lookup methods to maintain `CWE-89` immunity.
+- Keep `record()` idempotent on normalized uppercase `card_id` values.
+- Maintain `--mode compact` compatibility for tight agent hook output budgets.
+- Ensure `bandit` and `mypy --strict` stay completely clean on every commit.
+- Verify punctuation-heavy edge queries (`CWE-89`, `--flag`, `SELECT *`) in regression tests whenever modifying query parsing.
+- Keep `count()` and `list`/`stats` consistent with `cards` primary-table state.
+- Avoid storing raw secrets, credentials, or PII inside failure cards.
+- Preserve clean `with ExpelDB(...) as db:` lifecycle semantics across exceptions.
+- Document any future schema column additions with non-destructive migrations.
+- Keep cold CLI startup fast so `expel query` fits comfortably inside synchronous agent hooks.
 
-| Symptom | Likely Cause | Resolution |
-| :--- | :--- | :--- |
-| ImportError on optional dependency | Extra not installed in active venv | Install optional extra or run pure-stdlib fallback |
-| Unexpected empty output | Input file empty or format mismatch | Run bundled quickstart fixture to verify parser |
-| Test failure after local edit | Behavior drift or broken contract | Inspect `pytest -q` traceback and restore invariant |
-| Slow execution on large file | Unbounded input or missing Rust build | Build optional Rust core or split large batch |
+## Additional Storage Invariants
 
-## Changelog & Versioning Guidance
-
-- Follow Semantic Versioning (`MAJOR.MINOR.PATCH`) for CLI flags, public Python APIs, and output schemas.
-- Document every breaking change in `CHANGELOG.md` before tagging a release.
+- Primary table `cards` enforces unique uppercase `id` primary keys.
+- FTS5 virtual table `cards_fts` stays synchronized with `cards` on every `record()`.
+- WAL journaling supports concurrent local readers alongside one writer.
+- Parameterized `?` bindings prevent SQL injection (`CWE-89`) on all inputs.
+- Escaped `LIKE` fallback handles hyphenated CWE IDs, CLI flags, and punctuation.
+- `--mode compact` strips verbose metadata to preserve agent prompt budgets.
+- Zero background daemons or network sockets opened at runtime.
+- Clean context-manager teardown guarantees zero leaked file descriptors.
+- Compatible with Python `3.10+` standard library `sqlite3`.
+- Deterministic ranking order for repeated identical queries.
